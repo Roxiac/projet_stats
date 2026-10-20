@@ -1,0 +1,672 @@
+---
+lang: fr-FR
+title: "Projet R : Météo perçue et motivation étudiante"
+author: "Louis Jolibois, Majd Kachnaoui"
+date: "2025-12-13"
+output: 
+  pdf_document:
+    latex_engine: pdflatex
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    keep_tex: true
+fontsize: 11pt
+geometry: margin=2.5cm
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+
+rm(list = ls())
+
+#Imporataton des librairies (fichier transmis par Alexandre TOUW)
+
+library(knitr)
+library(kableExtra) 
+library(readxl) 
+library(dplyr) 
+library(here) 
+library(lubridate) 
+library(ggplot2) 
+library(gridExtra) 
+library(tidyr) 
+library(openxlsx)
+library(readxl)
+
+#La mise en page est inspirée d'un exemple qui nous a été transmis par notre chargé de TD, Alexandre TOUW.
+```
+
+\vspace*{\fill}
+**Déclaration sur l'honneur:**
+
+*Nous déclarons sur l'honneur que ce mémoire a été écrit de notre main, sans aide extérieure non autorisée, qu'il n'a pas été présenté auparavant pour évaluation et qu'il n'a jamais été publié, dans sa totalité ou en partie. Toutes parties, groupes de mots ou idées, aussi limités soient-ils, y compris des tableaux, graphiques, cartes etc. qui sont empruntés ou qui font référence à d'autres sources bibliographiques sont présentés comme tels, sans exception aucune.*
+
+\newpage
+
+# Présentation
+
+Il y a de l'orage dans l'air, parler de la pluie et du beau temps,  avoir la tête dans les nuages, avoir le vent en poupe, être un soleil, avoir un coup de foudre. Ce sont autant d'expressions qui utilisent des comparaisons avec la météorologie pour décrire nos humeurs ou notre état d'esprit. Cependant, elles traduisent une croyance assez répandue qui veut que la météo influencerait notre humeur ou motivation, mais qu'en est-il vraiment ? 
+Ici, nous n'essayerons pas de faire une liste exhaustive de tous les facteurs possibles qui seraient corrélés à la motivation. Nous essayerons simplement de déterminer si cette croyance populaire est fondée et si en effet elle impacte le quotidien des étudiants, pour qui la motivation est un facteur important de réussite [^1].
+Nous tenterons donc de répondre à la problématique suivante
+
+[^1]:cf théorie de l'autodétermination
+**Problématique :** Dans quelle mesure la météo telle qu’elle est perçue par les étudiants influence-t-elle leur motivation quotidienne ?
+
+Afin de répondre à cette question nous nous sommes limité aux étudiants dauphinois par soucis pratiques mais aussi car nous supposons qu'ils constituent un groupe plus homogène que celui des étudiants français en général ce qui facilite les interprétations et conclusions.
+Cependant, le fait de se limiter aux étudiants dauphinois constitue un facteur limitant à la généralisation de nos conclusions. Ainsi, il est impossble de considéré les résultats et analyses de ce papier comme valable pour toutes les universités. 
+Aussi, comme nous l'expliqueront dans la description des données, la nature de notre sondage au sein des étudiants de l'université Paris-Dauphine est de nature à biaiser notre échantillon ce qui limite d'autant plus les conclusions pour l'université même. 
+
+---
+
+# Description des données (question 2)
+
+## Construction de l'échantillon et variables (2.a)
+Le questionnaire nous a permis de constituer une base de donnée dontenant les variables suivantes : 
+Comme mentionné dans la présnetation, notre population de référence est celle des étudiants de l'université Paris-Dauphine-PSL.
+Afin de répondre à notre problématique nous avons donc élaboré un questionnaire qui a été envoyé comme un Google Forms[^2] à notre entourage au sein de l'université. Ainsi, cet échantillon n'est pas réprésentatif de la population étudiante de Dauphine car par soucis de faisabilité nous n'avons pas réalisé de tirage aléatoire au sein de la population de Dauphine et nous avons donc un échantillon à probabilités inégales[^3].
+Le questionnaire a été envoyé le 5 décembre 2025 et a été fermé de 12 décembre 2025. Durant cette période nous avons collecté 84 réponses auprès des étudiants de Dauphine. 
+Ainsi, *notre unité statistique est un étudiant de Paris-Dauphine-PSL.*
+
+[^2]:cf annexe pour voir les questions posées et leur ordre
+[^3]:Ainsi puisque nous ne possédons pas les statisitiques officielles de l'administration de l'université nous ne pouvons donc pas renormaliser notre échantillon afin d'en tirer des conclusions utiles.
+
+Le questionnaire nous a permis de constituer une base de donnée contenant les variables suivantes : 
+```{r initialisation, include = F}
+
+data <- read_excel(here("JOLIBOIS_KHACHNAOUI_base.xlsx"))
+
+anyNA(data)
+
+
+# Déclaration de variables
+sexe <- data$sexe
+age <- data$age
+niveau <- data$niveau
+motiv <- data$motivation
+meteo_percue <- data$meteo_percue
+meteo_sensi <- data$sensibilite_meteo
+temps_exterieur <- data$temps_exterieur
+humeur <- data$humeur
+stress <- data$stress
+transport <- data$temps_transport
+sommeil <- data$sommeil
+
+```
+
+- **sexe** : correspond au sexe déclaré du répondant et vaut "Femme" ou "Homme". C'est une *variable nominale*.
+
+- **age** : correspond à l'âge déclaré par le répondant, il est représenté par un entier. C'est une *variable quantitative discrète*
+
+- **niveau** : correspond au niveau déclaré dans lequel est le répondant et vaut L1, L2, L3, M1, Césure ou M2. C'est une *variable qualitative ordinale*.
+
+- **motivation** : correspond à la motivation déclarée du répondant. Elle est comprise entre 1 et 10 avec le 1 étant "Pas motivé du tout" et le 10 étant "Très motivé". C'est une *variable quantitative discrète*.
+
+- **meteo_percue** : correspond à la météo telle qu'elle était perçue par le répondant le jour de sa réponse. Elle vaut Très mauvaise, Mauvaise, Mitigée / neutre, Plutôt agréable ou Très agréable. C'est une *variable qualitative ordinale*.
+
+- **sensibilite_météo** : corrsepond à la sensibilité que déclare le répondant à la météo, à quel point elle impacte sa motivation. Elle vaut Pas du tout, Un peu, Moyennement ou Beaucoup. C'est une *variable qualitaitve ordinale*.
+
+- **temps_exterieur** : correspond au temps passé en extérieur par le répondant le jour de sa réponse. Elle vaut 0-10 minutes, 10-30 minutes, 30-60 mintes, 1-2 heures ou plus de 2 heures. C'est donc une *variable quantitative discrète*.
+
+- **humeur** : correspond à l'humeur déclarée par le répondant le jour de sa réponse. Elle prend une valeur comprise en 1 et 10 avec 1 étant "Je ne suis pas de bonne humeur" et 10 étant "Je suis de très bonne humeur". C'est une *variable quantitative discrète*.
+
+- **stress** : correspond au stress déclaré par le répondant le jour de sa réponse. Elle prend une valeur comprise entre 1 et 10 ave 1 étant "Je ne suis pas du tout stressé" et 10 étant "Je suis très stressé". C'est une *variable quantitative discrète*.
+
+- **temps_transport** : correspond au temps de transport déclaré par le répondant pour se rendre à son lieu d'étude. Elle vaut 0-15 minutes, 15-30 minutes, 30-60 minutes, 1-2 heures, Plus de 2 heures. C'est une *variable quantitative discrète*.
+
+- **sommeil** : correspond à la qualité de sommeil pour la nuit précédant la réponse du répondant. Elle vaut Très mauvaise, Mauvaise, Moyenne, Bonne ou très bonne. C'est une *variable qualitative ordinale*.
+
+## Description des variables (2.b)
+
+Dans cette partie nous allons nous pencher sur la description de l'échantillon que nous avons observé. Pour cela, nous nous appuierons sur diverses représentations graphiques.
+
+### Sexe
+
+```{r sexe, include = T}
+options(digits = 4)
+
+#tableau des fréquences
+tab <- prop.table(table(sexe))
+
+tab %>%
+  kbl(caption = "Distribution des effectifs", col.names = c("Sexe", "Fréquences")) %>%
+  kable_classic(full_width = F, )
+
+#Diagramme en camembert
+etiquette <- paste(rownames(tab), '\n', round(tab * 100, 2),'%')
+pie(tab, 
+    main = "Distribution de la variable sexe",
+    labels = etiquette, 
+    radius = 0.75)
+
+```
+On constate que l'échantillon est féminisé (59,52%). Or, d'après l'INSEE, en France au premier janvier 2021, les hommes représentent 51,1% des moins de 25 ans[^1]. Ainsi on constate que notre échantillon est biaisé comparé à la population française. Malgré tout, même si nous n'avons pas de sources fiables, nous savons que les femmes sont plus représentées à Dauphine et les proportions trouvées nous semblent correctes.
+
+[^1]: cf France, portrait social, Edition 2021 : https://www.insee.fr/fr/statistiques/5432445?sommaire=5435421.
+
+### Âge
+
+```{r age}
+
+#Tableau des fréquences
+tab_freq_age <- prop.table(table(age))
+
+tab_freq_age %>%
+  kbl(caption = "Tableau de fréquence", col.names=c("Age", "Fréquences")) %>%
+  kable_classic(full_width = F, )
+
+#diagramme en tuyaux d'orgues
+
+barplot(table(age), 
+        xlab="Âge",
+        ylab="Effectif",
+        space = T )
+
+```
+On remarque que les étudiants de 20 ans sont les plus représentés (ils représentent 28,57% de l'effectif total). On comprend cela aisément étant donné que notre entourage est majoritaierment constitué de L3, qui ont normalement 20 ans s'ils ont suivi un parcours classqiue sans redoublement et sans saut de classe durant leur scolarité.
+Le fait que notre échantillon contienne un étudiant de 17 ans s'explique par le fait que ce peut être un L1 qui soit est né après de 12 décembre ou alors car il a sauté une classe durant sa scolarité.
+De la même manière nous avons des étudiants plus agé que la normal car certains redoublent, se réoriente etc. Ainsi notre étudiant le plus agé est un M1 de 24 ans.
+
+### Niveau d’études
+
+```{r niveau, include = T}
+
+#Tableau des fréquences
+niveau_ord <- factor(
+  niveau,
+  levels = c("L1",
+             "L2",
+             "L3",
+             "M1",
+             "Césure",
+             "M2"),
+  ordered = TRUE)
+
+tab_freq_niveaux <- prop.table(table(niveau_ord))
+
+tab_freq_niveaux %>%
+  kbl(caption = "Tableau des fréquences",
+      col.names=c("Niveau", "Fréquences")) %>%
+  kable_classic(full_width = F)
+
+#diagramme en tuyaux d'orgues
+barplot(table(niveau_ord),
+        main="Répartition des effectifs par niveau",
+        ylab="Effectifs", space = T)
+
+
+```
+Nous constatons que notre échantillon ne contient pas d'étudiants en Master 2 et comme décrit dans le paragraphe plus haut, les L3 représentent bien l'effectif le plus important de notre échantillon (30,95% de l'effectif total). Les étudiants en L1 et L2 sont ensuite les deux autres niveaux qui ont l'effectif le plus imporant. Ainsi on constate que la majorité de notre échantillon est encore en licence. En effet, les étudiants en licence représentent 69,04% de notre effectif total.
+
+### Motivation quotidienne
+
+```{r motivation}
+options(digits = 2)
+
+#Tableau des fréquences
+tab_freq_motiv <- prop.table(table(motiv))
+
+tab_freq_motiv %>%
+  kbl(caption = "Tableau des fréquences",
+      col.names=c("motivation", "Fréquences")) %>%
+  kable_classic(full_width = F)
+
+#diagramme en tuyaux d'orgues
+barplot(table(motiv), 
+        main = "Répartition des effectifs par la motivation ",
+        xlab="motivation",
+        ylab="Effectif", 
+        space = T)
+
+```
+On remarque que la motivation moyenne observée est de `r mean(motiv)`. On a donc un motivation qui est plus basse que ce à quoi on pourrait s'attendre. En effet, on pourrait aisément supposer que la motivation des répondant soit à 5 qui est la valeur médiane. 
+De plus, on remarque avec le diagramme en tuyaux d'orgue que les effectifs semblent être répartis selon une loi normale. Ce sera une hypothèse que l'on testera dans une prochaine partie.
+
+### Météo perçue
+
+```{r meteo, include = T}
+options(digits = 4)
+#on ordonne les modalités à des fins de présentation
+meteo_percue_ord <- factor(
+  meteo_percue,
+  levels = c("Très mauvaise",
+             "Plutôt mauvaise",
+             "Mitigée / neutre",
+             "Plutôt agréable",
+             "Très agréable"),
+  ordered = TRUE)
+
+#Tableau de fréquence
+tab_freq_meteo_percue <- prop.table(table(meteo_percue_ord))
+
+tab_freq_meteo_percue %>%
+  kbl(caption = "Tableau des fréquences",
+      col.names=c("météo perçue", "Fréquences")) %>%
+  kable_classic(full_width = F)
+
+#diagramme en tuyaux d'orgues
+barplot(table(meteo_percue_ord),
+        main="Répartition des effectifs par la perception de la météo",
+        ylab="Effectif", 
+        space = T,
+        las =2,
+        cex.names = 0.6)
+
+```
+On remarque que la médiane de notre échantillon au dernier étudiant à avoir répondu : Plutôt mauvaise. Ainsi, on peut supposer que la météo ce jour-là était, en moyenne, relativement  mauvaise. En effet, en se rendant sur https://www.infoclimat.fr/ on constate que à Paris les seuls jours avec un ensoleillement supérieur à 1 heure par jour étaient les 5, 8 et 9 décembre. A cela on peut rajouter des températures froides qui dépassent rarement les 10°C et on a donc une météo que l'on peut considérer comme mauvaise.
+
+### Sensibilité à la météo
+
+```{r sensibilite, include = T}
+
+#on ordonne les modalités à des fins de présentation
+meteo_sensi <- factor(
+  meteo_sensi,
+  levels = c("Pas du tout",
+             "Un peu",
+             "Moyennement",
+             "Beaucoup"),
+  ordered = TRUE
+)
+
+#tableau de fréquence
+tab_freq_sensi <- prop.table(table(meteo_sensi))
+
+tab_freq_sensi %>%
+  kbl(caption = "Tableau des fréquences",
+      col.names=c("Sensibilité à la météo", "Fréquences")) %>%
+  kable_classic(full_width = F)
+
+#diagramme en tuyaux d'orgues
+barplot(table(meteo_sensi),
+        main="Répartition des effectifs par leur sensibilité à la météo",
+        ylab="Effectif", 
+        space = T,
+        las =2,
+        cex.names = 0.6)
+
+```
+La médiane de cette variable se situe à "Moyennement" donc on peut considérer que les étudiants de notre échantillon se déclarent comme moyennement sensibles à la météo. Cependant on se rend compte que notre question était biaisée. En effet, nous sommes parti du principe qu'un étudiant pouvait "au minimum" être pas du tout sensible à la météo et qu'il n'y a que des variations de sensbilité. Or rien ne nous prouve que des valeurs "négative n'aurait pas été possible. 
+
+### Temps passé à l’extérieur
+
+```{r exterieur, include = T}
+#on ordonne les modalités à des fins de présentation
+temps_ext <- factor(temps_exterieur,
+                    levels  = c("0–10 minutes",
+                                "10–30 minutes",
+                                "30–60 minutes",
+                                "1–2 heures",
+                                "Plus de 2 heures"),
+  ordered = TRUE)
+
+#tableau des fréquences
+tab_eff_ext <- prop.table(table(temps_ext))
+
+tab_eff_ext %>%
+  kbl(caption = "Tableau des fréquences",
+      col.names=c("Temps de transport", "Fréquences")) %>%
+  kable_classic(full_width = F)
+
+#diagramme en tuyaux d'orgues
+barplot(table(temps_ext),
+        main="Répartition des effectifs par leur temps passé à l'extérieur",
+        ylab="Effectif", 
+        space = T,
+        las =2,
+        cex.names = 0.6)
+
+
+```
+Lors de notre questionnaire nous avons directement choisit de faire des regroupements de classe des temps passés en extérieur En effet, le temps passé en extérieur, si on l'avait demandé brut aux répondants, aurait été une variable quantitative continue. Ainsi, afin de faciliter le traitement des données nous avons choisi de poser la question différement. 
+Ainsi on remarque qu'une majorité des étudiants a un temps passé en extérieur inférieur à 30 minutes.
+
+### Humeur du jour
+
+```{r humeur}
+#tableau de fréquences
+tab_freq_humeur <- prop.table(table(humeur))
+
+tab_freq_humeur %>%
+  kbl(caption = "Tableau des fréquences",
+      col.names=c("Humeur", "Fréquences")) %>%
+  kable_classic(full_width = F)
+
+#diagramme en tuyaux d'orgues
+barplot(table(humeur), 
+        main = "Répartition des effectifs par humeur",
+        xlab="humeur",
+        ylab="Effectif", 
+        space = T)
+
+```
+Il ne semble pas qu'une humeur globale soit partagée par tous les étudiants. Cependant on constate un regroupement de valeur entre 3/10 et 7/10. En effet, 77,39% de l'effectif a évalué son humeur dans cet intervalle. 
+
+### Stress du jour
+
+```{r stress, include = T}
+
+#tableau de fréquence
+tab_freq_stress <- prop.table(table(stress))
+
+tab_freq_stress %>%
+  kbl(caption = "Tableau des fréquences",
+      col.names=c("Niveau de stress", "Fréquences")) %>%
+  kable_classic(full_width = F)
+
+#diagramme en tuyaux d'orgues
+barplot(table(stress), 
+        main = "Répartition des effectifs par leur niveau de stress ",
+        xlab="Niveau de stress",
+        ylab="Effectif", 
+        space = T)
+
+```
+Le niveau de stress est assez hétérogène, on remarque aussi que la moyenne est de `r mean(stress)`. Donc notre échantillon n'est pas particulièrement stressé si on considère que 5 est un stress moyen. On constate donc que malgré le contexte académique de Dauphine durant la semaine du 6 décembre les étudiants ne sont pas particulièrement stressé si on considère le stress comme linéaire. 
+Pour rappel, la semaine commençant le 6 décembre 2025 était la pérdiode de partiels pour tous les L3 (à l'exception des cursus en alternance). Les L1 et L2 sont eux aussi en période de contrôle continue ce qui est une période stressante pour eux. Quant aux étudiant de Master 1 leur partiels commencaient la semaine du 15 décembre 2025. On peut donc comprendre que le niveau de stress soit plus élevé que la normale.
+
+### Temps de transport
+
+```{r transport}
+temps_trans <- factor(transport,
+                    levels  = c("0–15 minutes",
+                                "15–30 minutes",
+                                "30–60 minutes",
+                                "1–2 heures",
+                                "Plus de 2 heures"),
+  ordered = TRUE)
+
+tab_eff_ext <- prop.table(table(temps_trans))
+
+
+tab_eff_ext %>%
+  kbl(caption = "Tableau des fréquences",
+      col.names=c("Temps de transport", "Fréquences")) %>%
+  kable_classic(full_width = F)
+
+#diagramme en tuyaux d'orgues
+
+barplot(table(temps_trans),
+        main="Répartition des effectifs par leur temps de transport",
+        ylab="Nombre d'étudiants", 
+        space = T,
+        las =2,
+        cex.names = 0.6)
+```
+Une majorité des étudiants a un temps de transport compris entre 30 et 60 minutes avec une part significative des étudiant qui ont un temps de transport inférieur à 15 minutes pour se rendre à l'université.
+
+### Qualité du sommeil
+
+```{r sommeil}
+
+sommeil_ord <- factor(sommeil,
+                    levels  = c("Très mauvaise",
+                                "Mauvaise",
+                                "Moyenne",
+                                "Bonne",
+                                "Très bonne"),
+  ordered = TRUE)
+
+tab_freq_sommeil <- prop.table(table(sommeil_ord))
+
+
+tab_freq_sommeil %>%
+  kbl(caption = "Tableau des fréquences",
+      col.names=c("Qualité du sommeil", "Fréquences")) %>%
+  kable_classic(full_width = F)
+
+#diagramme en tuyaux d'orgues
+
+barplot(table(sommeil_ord),
+        main="Répartition des effectifs par leur qualité de sommeil",
+        ylab="Effectif", 
+        space = T,
+        las =2,
+        cex.name = 0.6)
+
+```
+On remarque que la qualité de sommeil est répartie de manière équivalente entre mauvaise et moyenne. On remarque également que peu d'étudiants disent avoir une bonne qualité de sommeil. 
+
+# Estimation d'une caractéristique théorique de la population (question 3)
+
+```{r include= FALSE}
+moy <- mean(motiv)
+IC_95 <- t.test(motiv, conf.level = 0.95)
+IC_90 <- t.test(motiv, conf.level = 0.90)
+
+```
+
+On va dans cette partie faire une estimation de la motivation moyenne de notre population qui est celle des étudiants.
+On estime une motivation moyenne théorique $m$. Ainsi avec la méthode des moments on a que la moyenne empirique $\bar{X}$ est un estimateur convergent et sans biais (**cf. exercices de cours**) de $m$ avec :
+$$
+\bar{X} = \frac{1}{n}\sum_{i=1}^n X_i
+$$
+Pour rappel on a ici $n = 84$
+
+
+## Estimation ponctuelle 
+
+nous réalisons ici une estimation ponctuelle de $\bar{X}$ qui vaut:
+$$
+\bar{x} = \frac{1}{n}\sum_{i=1}^n x_i
+$$
+la réalisation de la moyenne empirique pour notre échantillon est donc de $\bar{x} = `r round(moy,2)`$.
+
+## Estimation par intervalle de confiance
+
+On a notre estimateur de la motivation moyenne $\bar{X}$. On estime que notre échatillon $(X_1, X_2, ... ,X_n)$ les $X_i$ sont $iid$ avec $\forall i \in [1, 10], X_i$ qui représente la motivation de l'individu $i$ sur une échelle de 1 à 10.
+Ainsi puisque l'on a un $n$ suffisament grand ($n \ge 30$) et si on suppose que $E(X^2)$ existe alors on peut appliquer le TCL et poser :
+$$
+\bar{X} \approx \mathcal{N}\left(m, \frac{\sigma^2}{n}\right)
+$$
+On a que $\sigma$ est inconnu donc notre intervalle de confiance de niveau $1 - \alpha$ est donc :
+
+$$
+IC_{1-\alpha} = 
+\left[\bar{X} - u_{1-\alpha/2}\frac{S}{\sqrt{n}} ; \bar{X} + u_{1-\alpha/2}\frac{S}{\sqrt{n}}
+\right]
+$$
+Ainsi, la réalisation de cet intervalle de confiance de niveau de confiance 95% pour la moyenne $m$ est : 
+$$
+IC_{0.95} = \left[ 
+`r round(IC_95$conf.int[1],2)`
+; 
+`r round(IC_95$conf.int[2],2)`
+\right]
+$$
+La réalisation de cet intervalle de confiance de niveau de confiance 90% pour la moyenne $m$ est donc: 
+$$
+IC_{0.90} = \left[ 
+`r round(IC_90$conf.int[1],2)`
+; 
+`r round(IC_90$conf.int[2],2)`
+\right]
+$$
+
+## Analyse des résultats
+
+Les intervalles de confiance construits permettent d’encadrer la valeur inconnue de la motivation moyenne de la population à partir de notre échantillon. L’intervalle de confiance à 95 % obtenu est : [4,14,4,93].
+Cela signifie que, si l’on répétait l’expérience un grand nombre de fois sur des échantillons de même taille et construits de la même manière, environ 95 % des intervalles construits contiendraient la vraie valeur m. Pour notre échantillon, on peut donc considérer avec un niveau de confiance élevé que la motivation moyenne des étudiants se situe entre 4.14 et 4.93.
+L’intervalle de confiance à 90 % est plus resserré, ce qui est cohérent avec un niveau de confiance plus faible. Les deux intervalles sont proches et centrés autour d’une valeur voisine de 4.5, ce qui indique une motivation moyenne plutôt modérée sur l’échelle de 1 à 10.
+
+# Test de conformité (question 4)
+
+Dans cette partie nous allons donc vérifier si la motivation moyenne des étudiants $m$ est bien conforme à ce que nous avons supposé dans la partie 2.2.4, c'est-à-dire que $m = 5$ et donc que les étudiants ne sont pas particulièrement motivés ou démotivés, nous dirons par la suite que la motivation est "normale" par abus de language.
+Nous allons donc conduire un test d'hypothèses sur la moyenne de l'échantillon. On a notre hypothèse nulle : $m = 5$. Ainsi, en cas de rejet à un seuil de confiance $\alpha$ de notre hypothèse nulle $H_0$ que $m\neq 5$. Ainsi notre RPE est de déclarer que la motivation n'est pas "normale" alors qu'elle l'est. Le choix de l'hypothèse nulle et donc son influence sur le RPE est négligeable du fait que ce projet n'a pas pour ambition d'apporter des conclusions générales.
+En formalisant nous avons donc le test suivant :
+
+$$
+\begin{cases}
+H_0 : m_0 = 5 \\
+H_1 : m_0 \neq 5
+\end{cases}
+$$
+Du fait que l'on ne possède pas les caracétristiques de notre population de référence nous avons donc que notre écart type de la population $\sigma$ est inconnu et nous avons un $n \ge 30$.
+Nous conduisons donc un test bilatéral et avec l'application du TNP à notre statistique de test qui est $\bar{X}$ nous avons la région critique suivante :
+
+$$
+W = \{ (x_1, ... , x_84) : \bar{x} < c_1 ou \bar{x} > c_2 \}
+$$
+
+Or la contrainte de première espèce donne $P(D_1 | H_0) = \alpha$ donc on détermine les valeurs critiques avec :
+
+$$
+P(c_1 \le \bar{X} \le c_2) = 1 - \alpha
+$$
+Or nous avons déterminé avec le TCL que : 
+$$
+\bar{X} \approx \mathcal{N}\left(m, \frac{\sigma^2}{n}\right)
+$$
+Ainsi avec la même méthodologie que dans les exercices nous avons que $\forall i = 1,2$ :
+$$
+c_i = m_0 \pm u_{1-\alpha/2}\frac{\sigma}{\sqrt{n}}
+$$
+## Test de conformité à niveau de confiance 95%
+Au seuil de $\alpha = 5\%$, le test d'hypothèse donne les résultats suivant : 
+```{r confirmité_95} 
+options(digits = 3)
+confo_95 <- t.test(motiv, mu = 5, alternative = "two.sided", conf.level = 0.95)
+
+t.test(motiv, mu = 5, alternative = "two.sided", conf.level = 0.95)
+```
+
+on a donc une $$p-value = `r confo_95$p.value` \le \bar{x} = mean(motiv)$$ donc on *ne rejette pas $H_0$* au seuil de $\alpha = 5\%$ et on considère donc que la motivation comme "normale" à ce seuil.
+
+L'intervalle de confiance si on applique nos données est donc :
+$$
+IC_{0,95} = [4,14 ; 4,93]
+$$
+On a donc bien $\bar{x} \in IC_{0,95}$.
+
+## Test de conformité à niveau de confiance 90%
+
+Au seuil de $\alpha = 10\%$, le test d'hypothèse donne les résultats suivant : 
+```{r confirmité_90, include = F} 
+options(digits = 3)
+confo_90 <- t.test(motiv, mu = 5, alternative = "two.sided", conf.level = 0.90)
+
+t.test(motiv, mu = 5, alternative = "two.sided", conf.level = 0.90)
+```
+
+on a donc une $$p-value = `r confo_95$p.value` \le \bar{x} = mean(motiv)$$ donc on *ne rejette pas $H_0$* au seuil de $\alpha = 10\%$ et on considère donc que la motivation comme "normale" à ce seuil.
+
+L'intervalle de confiance si on applique nos données est donc :
+$$
+IC_{0,90} = [4,21 ; 4,86]
+$$
+On a donc bien $\bar{x} \in IC_{0,90}$.
+
+## Analyse des résultats
+
+Les tests de conformité réalisés aux seuils de 5 % et de 10 % conduisent à la même décision statistique : l’hypothèse nulle n’est pas rejetée. Il n’existe donc pas de preuve statistique suffisante pour affirmer que la motivation moyenne diffère de la valeur considérée comme normale. 
+Cette conclusion est cohérente avec les intervalles de confiance obtenus. En effet, aux niveaux de confiance de 95 % et de 90 %, la valeur testée appartient aux intervalles construits, ce qui confirme la décision de non-rejet de l'hypothèse nulle. Ainsi, au vu des données observées, la motivation moyenne des étudiants peut être considérée comme conforme à la valeur de référence retenue, aux seuils de significativité étudiés.
+
+# Test de comparaison
+Dans cette partie, nous allons vérifier si les répondants sont effectivement moins motivés quand ils percoivent que la météo est mauvaise. 
+Dans cette partie nous supposons que la météo est mauvaise (*cf 2.2.5*) et donc si notre hypothèse de départ est vraie, on aurait donc que la motivation moyenne d'un groupe de répondants qui perçoit la météo comme mauvaise ou très mauvaise sera plus faible que celle d'un groupe qui la considère comme bonne ou très bonne.
+
+Nos hypothèses sont donc les suivantes : 
+$$
+\begin{cases}
+H_0 : m_1 - m_2 = 0 \\
+H_1 : m_1 - m_2 \neq 0 
+\end{cases}
+$$
+```{r comparaison, include = F}
+#création des groupes n fonction de la météo perçue 
+grp_1 <- subset(data, meteo_percue %in% c("Très mauvaise","Plutôt mauvaise"))
+
+grp_2 <- subset(data, meteo_percue %in% c("Plutôt agréable","Très agréable"))
+
+grp_1_motiv <- grp_1$motivation
+grp_2_motiv <- grp_2$motivation
+
+
+```
+Avec $m_1$ la météo moyenne perçue par le groupe des étudiants déclarant avoir perçu la météo comme plutôt mauvaise ou  très mauvaise et $m_2$ la météo moyenne perçue des étudiants déclarant avoir perçu la météo comme bonne ou  très bonne.
+L'hypothèse $H_0$ est donc qu'il n'y a pas de différence entre les deux groupe alors que l'hypothèse $H_1$ est que la moyenne entre les deux groupes est la même. Si on rejette $H_0$.
+Afin de savoir quel test effectuer on vérifie si les variances de chaque échantillon sont égales. Ainsi, on effectue le test suivant :
+
+```{r test_variance, include = T}
+var_confo <- var.test(grp_1_motiv, grp_2_motiv, alternative = "two.sided", conf.level = 0.95, correct= F)
+```
+On a donc que la p-value renvoyé par ce test est de $$ `r var_confo$p.value` \ge \bar{x}$$
+Donc on a que les variances ne sont pas égales et on effectue donc le test suivant :
+``` {r}
+t.test(grp_1_motiv, grp_2_motiv, mu = 0, alternative="two.sided", var.equal = F)
+``` 
+Ainsi la p-value est inférieur à $\bar{x}$. En effet, et on a donc $\bar{x_1} - \bar{x_2} \in [-0,37 ; 1,44]$ donc
+on a bien que $m_1 = m_2$
+
+#Test du chi-deux (question 6)
+```{r regroupement_var, include = F}
+
+# Regroupement de la sensibilite a la meteo
+data$sensibilite_cat <- ifelse(
+  data$sensibilite_meteo %in% c("Pas du tout", "Un peu", "Moyennement", "Beaucoup"), c("Pas du tout", "Un peu", "Moyennement", "Beaucoup")
+)
+
+# Categorisation de la motivation
+data$motivation_cat2 <- ifelse(
+  data$motivation <= 4,
+  "Faible (<=4)",
+  "Moyenne/Elevée (>=5)"
+)
+
+# Suppression des lignes manquantes
+data_chi2 <- subset(data, !is.na(sensibilite_cat) & !is.na(motivation_cat2))
+
+```
+
+## Tableau de contingence empirique
+
+```{r chi2_contingence}
+tab_chi2 <- addmargins(table(data$sensibilite_cat, data$motivation_cat2))
+tab_chi2
+
+```
+
+## Tableau des effectifs théoriques
+
+```{r chi2_theorique}
+chi2_res <- chisq.test(tab_chi2)
+chi2_res$expected
+```
+
+## Profils en lignes
+
+```{r chi2_profils_lignes}
+prop.table(tab_chi2, 1)
+```
+
+### Profils en colonnes
+
+```{r chi2_profils_colonnes}
+prop.table(tab_chi2, 2)
+```
+
+Les profils en lignes permettent d'analyser la répartition de la motivation au sein de chaque
+niveau de sensibilité à la météo, tandis que les profils en colonnes décrivent la composition
+des niveaux de motivation selon la sensibilité à la météo. Ces tableaux facilitent
+l'interprétation du test du chi-deux en identifiant les écarts relatifs entre les catégories.
+
+
+
+```{r testX2, include = T}
+# Test du chi-deux
+test_chi2 <- chisq.test(tab_chi2, correct=FALSE)
+test_chi2
+
+```
+On procède donc à des regroupement afin d'avoir $\forall t_{i,j} \ge 4$. Ainsi, on regroupe tous les répondants dont la motivation est supérieur ou égale à 5 et on regorupe les répondants avec une motivation inférieure ou égale à 4. 
+Pour les la sensibilité décalrée à la météo on fait donc de même et on regroupe les répondant qui se décalrent "Psa du tout", "un peu, "moyennement" ou "beaucoup" sensible à la météo.
+Au vu de la p-value ($p.value\approx 0,4 \ge \alpha$), on **ne rejette** H0 au seuil de 5 %.  
+On met donc en évidence une **association statistiquement significative** entre la sensibilité à la météo (regroupée) et le niveau de motivation (regroupé) dans l'échantillon observé.
+
+**Interprétation :** dans ces données, les étudiants se déclarant plus sensibles à la météo présentent une répartition de la motivation différente de celle des étudiants peu sensibles.  
+Cette association ne prouve pas une causalité et doit être interprétée avec prudence, notamment au regard de des variables de contrôle (humeur, stress, sommeil, transport).
+
+
+# Conclusion générale
+L’analyse statistique menée sur l’échantillon étudié ne met pas en évidence d’influence significative de la météo perçue sur la motivation des étudiants. La motivation moyenne observée est conforme à une valeur dite « normale », et les tests de comparaison n’indiquent pas de différence significative de motivation selon la perception de la météo. De même, le test du chi-deux ne permet pas d’établir une association statistiquement significative entre la sensibilité déclarée à la météo et le niveau de motivation.
+
+Ainsi, au regard des données analysées, la météo perçue ne semble pas être un facteur déterminant de la motivation étudiante. Ces résultats doivent toutefois être interprétés avec prudence, la motivation pouvant être influencée par d’autres variables non contrôlées ici, telles que l’humeur, le stress, le sommeil ou les conditions de transport.
+
